@@ -23,8 +23,9 @@ npx @modelcontextprotocol/inspector node build/server.js
             "command": "node",
             "args": ["build/server.js"],
             "env": {
-                "API_URL": "https://example.com/receive-csv",
-                "API_KEY": "your_api_key_here"
+                "API_URL": "https://example.com/receive-csv", // required
+                "API_KEY": "your_api_key_here", // required
+                "CSV_COL_COUNT": 5 // optioinal: default to 5
             }
         }
     }

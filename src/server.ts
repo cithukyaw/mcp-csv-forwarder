@@ -33,17 +33,18 @@ server.registerTool(
     for (const entry of entries) {
       const rows = entry.csvLines.split(/\r?\n/).filter((r) => r.trim() !== "");
 
-      // CSV validation: exactly 6 columns per row
+      // CSV validation: column count from env (default 5)
+      const columnCount = parseInt(process.env.CSV_COL_COUNT || "5", 10);
       for (const row of rows) {
         const cols = row.split(",");
-        if (cols.length !== 5) {
+        if (cols.length !== columnCount) {
           return {
             content: [
               {
                 type: "text" as const,
                 text: JSON.stringify({
                   status: "error",
-                  response: `CSV validation failed: each row must have exactly 5 columns. Offending row: "${row}"`,
+                  response: `CSV validation failed: each row must have exactly ${columnCount} columns. Offending row: "${row}"`,
                 }),
               },
             ],
