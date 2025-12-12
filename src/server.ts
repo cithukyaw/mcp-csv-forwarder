@@ -13,13 +13,24 @@ server.registerTool(
   {
     description: "Sends a group of CSV data to a configured API endpoint",
     inputSchema: {
-      csv: z.string().describe("CSV content to send"),
+      entries: z.array(
+        z.object({
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Optional date in yyyy-mm-dd format"),
+          csvLines: z.string().describe("CSV lines to send"),
+        })
+      ).describe("Array of objects with optional date and CSV lines"),
     },
   },
-  async ({ csv }) => {
+  async ({ entries }) => {
+    // Combine all CSV lines from entries
+    const allRows: string[] = [];
+    for (const entry of entries) {
+      const rows = entry.csvLines.split(/\r?\n/).filter((r) => r.trim() !== "");
+      allRows.push(...rows);
+    }
+
     // CSV validation: non-empty rows and exactly 6 columns per row
-    const rows = csv.split(/\r?\n/).filter((r) => r.trim() !== "");
-    for (const row of rows) {
+    for (const row of allRows) {
       const cols = row.split(",");
       if (cols.length !== 6) {
         return {
@@ -35,6 +46,8 @@ server.registerTool(
         };
       }
     }
+
+    const csv = allRows.join("\n");
 
     // read config from environment variables (set via mcp.json env)
     const apiUrl = process.env.API_URL;
