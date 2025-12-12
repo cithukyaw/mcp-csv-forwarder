@@ -2,6 +2,11 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
+interface MCPDataItem {
+  date?: string;
+  dataRows: string[][];
+}
+
 const server = new McpServer({
   name: "csv-forwarder",
   version: "1.0.0",
@@ -22,32 +27,37 @@ server.registerTool(
     },
   },
   async ({ entries }) => {
-    // Combine all CSV lines from entries
-    const allRows: string[] = [];
+    // Build payload: array of objects with optional date and dataRows
+    const payload: MCPDataItem[] = [];
+
     for (const entry of entries) {
       const rows = entry.csvLines.split(/\r?\n/).filter((r) => r.trim() !== "");
-      allRows.push(...rows);
-    }
 
-    // CSV validation: non-empty rows and exactly 6 columns per row
-    for (const row of allRows) {
-      const cols = row.split(",");
-      if (cols.length !== 6) {
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: JSON.stringify({
-                status: "error",
-                response: `CSV validation failed: each row must have exactly 6 columns. Offending row: "${row}"`,
-              }),
-            },
-          ],
-        };
+      // CSV validation: exactly 6 columns per row
+      for (const row of rows) {
+        const cols = row.split(",");
+        if (cols.length !== 5) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: JSON.stringify({
+                  status: "error",
+                  response: `CSV validation failed: each row must have exactly 5 columns. Offending row: "${row}"`,
+                }),
+              },
+            ],
+          };
+        }
       }
-    }
 
-    const csv = allRows.join("\n");
+      const dataRows = rows.map(row => row.split(","));
+      const item: MCPDataItem = { dataRows };
+      if (entry.date) {
+        item.date = entry.date;
+      }
+      payload.push(item);
+    }
 
     // read config from environment variables (set via mcp.json env)
     const apiUrl = process.env.API_URL;
@@ -72,10 +82,10 @@ server.registerTool(
       const res = await fetch(apiUrl, {
         method: "POST",
         headers: {
-          "Content-Type": "text/csv",
+          "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
-        body: csv,
+        body: JSON.stringify(payload),
       });
 
       const json = await res.json();
